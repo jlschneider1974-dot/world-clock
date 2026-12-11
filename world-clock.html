@@ -1,0 +1,631 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Analog & Digital World Clock Widget</title>
+<style>
+  :root {
+    --page-bg: #eef2f6;
+    --card-bg: #ffffff;
+    --card-shadow: 0 12px 32px rgba(15, 23, 42, 0.08), 0 2px 6px rgba(15, 23, 42, 0.04);
+    --text-primary: #0f172a;
+    --text-secondary: #64748b;
+    --control-bg: #f8fafc;
+    --border-color: #cbd5e1;
+    --clock-ring: #1e293b;
+    --tick-major: #1e293b;
+    --tick-minor: #94a3b8;
+    --hand-primary: #1e293b;
+    --hand-second: #dc2626;
+    --center-dot-fill: #dc2626;
+    --center-dot-stroke: #1e293b;
+    --select-bg: #ffffff;
+    --select-hover: #94a3b8;
+    --select-focus: #64748b;
+    --checkbox-disabled-bg: #f1f5f9;
+    --checkbox-disabled-border: #cbd5e1;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --page-bg: #0b1120;
+      --card-bg: #1e293b;
+      --card-shadow: 0 12px 32px rgba(0, 0, 0, 0.45), 0 2px 6px rgba(0, 0, 0, 0.25);
+      --text-primary: #f8fafc;
+      --text-secondary: #94a3b8;
+      --control-bg: #0f172a;
+      --border-color: #334155;
+      --clock-ring: #e2e8f0;
+      --tick-major: #e2e8f0;
+      --tick-minor: #64748b;
+      --hand-primary: #f1f5f9;
+      --hand-second: #ef4444;
+      --center-dot-fill: #ef4444;
+      --center-dot-stroke: #f1f5f9;
+      --select-bg: #0f172a;
+      --select-hover: #475569;
+      --select-focus: #94a3b8;
+      --checkbox-disabled-bg: #1e293b;
+      --checkbox-disabled-border: #475569;
+    }
+  }
+
+  * {
+    box-sizing: border-box;
+    margin: 0;
+    padding: 0;
+  }
+
+  body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+    background-color: var(--page-bg);
+    color: var(--text-primary);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    min-height: 100vh;
+    padding: 20px;
+  }
+
+  .widget-card {
+    background: var(--card-bg);
+    border-radius: 20px;
+    box-shadow: var(--card-shadow);
+    width: 100%;
+    max-width: 400px;
+    padding: 32px 28px 28px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+  }
+
+  .clock-face-container {
+    width: 244px;
+    height: 244px;
+    margin-bottom: 24px;
+  }
+
+  svg#analog-clock {
+    width: 100%;
+    height: 100%;
+    display: block;
+  }
+
+  .clock-number {
+    font-size: 16.5px;
+    font-weight: 600;
+    fill: var(--text-primary);
+    text-anchor: middle;
+    dominant-baseline: central;
+    user-select: none;
+  }
+
+  .digital-time {
+    font-size: 36px;
+    font-weight: 700;
+    letter-spacing: -0.5px;
+    color: var(--text-primary);
+    line-height: 1.15;
+    margin-bottom: 6px;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .digital-date {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--text-secondary);
+    margin-bottom: 24px;
+  }
+
+  .controls-bar {
+    width: 100%;
+    background-color: var(--control-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 11px 14px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+  }
+
+  .control-item {
+    display: flex;
+    align-items: center;
+    gap: 7px;
+    font-size: 14px;
+    font-weight: 500;
+    color: var(--text-primary);
+    cursor: pointer;
+    user-select: none;
+  }
+
+  .control-item.dst-item {
+    cursor: default;
+    color: var(--text-primary);
+  }
+
+  .control-item input[type="checkbox"] {
+    appearance: none;
+    -webkit-appearance: none;
+    width: 16px;
+    height: 16px;
+    border: 1.5px solid var(--border-color);
+    border-radius: 3px;
+    background-color: var(--select-bg);
+    display: grid;
+    place-content: center;
+    cursor: pointer;
+    margin: 0;
+  }
+
+  .control-item input[type="checkbox"]:checked {
+    background-color: #2563eb;
+    border-color: #2563eb;
+  }
+
+  .control-item input[type="checkbox"]:checked::before {
+    content: "";
+    width: 9px;
+    height: 5px;
+    border-left: 2px solid #ffffff;
+    border-bottom: 2px solid #ffffff;
+    transform: rotate(-45deg) translate(0.5px, -1px);
+  }
+
+  .control-item input[type="checkbox"]:disabled {
+    border-color: var(--checkbox-disabled-border);
+    background-color: var(--checkbox-disabled-bg);
+    cursor: not-allowed;
+  }
+
+  .control-item input[type="checkbox"]:disabled:checked {
+    background-color: #94a3b8;
+    border-color: #94a3b8;
+  }
+
+  .timezone-section {
+    width: 100%;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+
+  .timezone-label {
+    font-size: 11.5px;
+    font-weight: 700;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+  }
+
+  .select-wrapper {
+    position: relative;
+    width: 100%;
+  }
+
+  select#timezone-select {
+    width: 100%;
+    appearance: none;
+    -webkit-appearance: none;
+    background-color: var(--select-bg);
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+    padding: 11px 36px 11px 14px;
+    font-size: 14px;
+    font-family: inherit;
+    color: var(--text-primary);
+    cursor: pointer;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    overflow: hidden;
+  }
+
+  select#timezone-select:hover {
+    border-color: var(--select-hover);
+  }
+
+  select#timezone-select:focus {
+    outline: none;
+    border-color: var(--select-focus);
+  }
+
+  .select-arrow {
+    position: absolute;
+    right: 14px;
+    top: 50%;
+    transform: translateY(-50%);
+    pointer-events: none;
+    color: var(--text-primary);
+    display: flex;
+    align-items: center;
+  }
+</style>
+</head>
+<body>
+
+<div class="widget-card">
+  <div class="clock-face-container">
+    <svg id="analog-clock" viewBox="0 0 240 240">
+      <circle cx="120" cy="120" r="112" fill="none" stroke="var(--clock-ring)" stroke-width="2.5" />
+      <g id="clock-ticks"></g>
+      <g id="clock-numbers"></g>
+
+      <!-- Hour Hand -->
+      <line id="hour-hand" x1="120" y1="136" x2="120" y2="62" stroke="var(--hand-primary)" stroke-width="5.2" stroke-linecap="round" />
+
+      <!-- Minute Hand -->
+      <line id="minute-hand" x1="120" y1="140" x2="120" y2="38" stroke="var(--hand-primary)" stroke-width="3.8" stroke-linecap="round" />
+
+      <!-- Second Hand (Tip pulled one space inward from the hour hash: y2=36 vs hour hash inner y=23) -->
+      <g id="second-hand-group">
+        <line id="second-hand" x1="120" y1="144" x2="120" y2="36" stroke="var(--hand-second)" stroke-width="2.3" stroke-linecap="round" />
+      </g>
+
+      <!-- Center Cap -->
+      <circle cx="120" cy="120" r="4.8" fill="var(--center-dot-fill)" stroke="var(--center-dot-stroke)" stroke-width="1.8" />
+    </svg>
+  </div>
+
+  <div class="digital-time" id="digital-time">3:11:16 PM</div>
+  <div class="digital-date" id="digital-date">Fri, Dec 4, 2026</div>
+
+  <div class="controls-bar">
+    <label class="control-item">
+      <input type="checkbox" id="show-sec-checkbox" checked>
+      <span>Show Sec</span>
+    </label>
+
+    <label class="control-item">
+      <input type="checkbox" id="hour24-checkbox">
+      <span>24-hour</span>
+    </label>
+
+    <label class="control-item dst-item">
+      <input type="checkbox" id="dst-checkbox" disabled>
+      <span>DST</span>
+    </label>
+  </div>
+
+  <div class="timezone-section">
+    <label class="timezone-label" for="timezone-select">TIME ZONE</label>
+    <div class="select-wrapper">
+      <select id="timezone-select"></select>
+      <span class="select-arrow">
+        <svg width="12" height="12" viewBox="0 0 12 12" fill="none">
+          <path d="M2.5 4.5L6 8L9.5 4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+        </svg>
+      </span>
+    </div>
+  </div>
+</div>
+
+<script>
+(function() {
+  const ticksGroup = document.getElementById("clock-ticks");
+  const numbersGroup = document.getElementById("clock-numbers");
+  const svgNS = "http://www.w3.org/2000/svg";
+
+  for (let i = 0; i < 60; i++) {
+    const angle = (i * 6) * (Math.PI / 180);
+    const isHour = i % 5 === 0;
+    const rOuter = 107;
+    const rInner = isHour ? 97 : 102;
+    const x1 = 120 + rInner * Math.sin(angle);
+    const y1 = 120 - rInner * Math.cos(angle);
+    const x2 = 120 + rOuter * Math.sin(angle);
+    const y2 = 120 - rOuter * Math.cos(angle);
+
+    const line = document.createElementNS(svgNS, "line");
+    line.setAttribute("x1", x1.toFixed(2));
+    line.setAttribute("y1", y1.toFixed(2));
+    line.setAttribute("x2", x2.toFixed(2));
+    line.setAttribute("y2", y2.toFixed(2));
+    line.setAttribute("stroke", isHour ? "var(--tick-major)" : "var(--tick-minor)");
+    line.setAttribute("stroke-width", isHour ? "2" : "1.1");
+    line.setAttribute("stroke-linecap", "round");
+    ticksGroup.appendChild(line);
+  }
+
+  for (let h = 1; h <= 12; h++) {
+    const angle = (h * 30) * (Math.PI / 180);
+    const rNum = 80;
+    const x = 120 + rNum * Math.sin(angle);
+    const y = 120 - rNum * Math.cos(angle);
+
+    const text = document.createElementNS(svgNS, "text");
+    text.setAttribute("x", x.toFixed(2));
+    text.setAttribute("y", y.toFixed(2));
+    text.setAttribute("class", "clock-number");
+    text.textContent = h.toString();
+    numbersGroup.appendChild(text);
+  }
+
+  const localTz = Intl.DateTimeFormat().resolvedOptions().timeZone || "America/Los_Angeles";
+
+  const timeZoneGroups = [
+    {
+      label: "North America",
+      zones: [
+        { label: "Newfoundland Time (NST/NDT, UTC-03:30 / -02:30) — St. John's", tz: "America/St_Johns" },
+        { label: "West Greenland Time (WGT/WGST, UTC-02:00 / -01:00) — Nuuk", tz: "America/Nuuk" },
+        { label: "Atlantic Time (AST/ADT, UTC-04:00 / -03:00) — Halifax, Moncton", tz: "America/Halifax" },
+        { label: "Atlantic Standard Time (AST, UTC-04:00, No DST) — San Juan, Santo Domingo", tz: "America/Puerto_Rico" },
+        { label: "Eastern Time (EST/EDT, UTC-05:00 / -04:00) — New York, Toronto, Miami", tz: "America/New_York" },
+        { label: "Cuba Time (CST/CDT, UTC-05:00 / -04:00) — Havana", tz: "America/Havana" },
+        { label: "Eastern Standard Time (EST, UTC-05:00, No DST) — Panama City, Cancún, Atikokan", tz: "America/Cancun" },
+        { label: "Central Time (CST/CDT, UTC-06:00 / -05:00) — Chicago, Winnipeg, Dallas", tz: "America/Chicago" },
+        { label: "Central Standard Time (CST, UTC-06:00, No DST) — Mexico City, Guadalajara", tz: "America/Mexico_City" },
+        { label: "Central Standard Time (CST, UTC-06:00, No DST) — Regina, Saskatoon", tz: "America/Regina" },
+        { label: "Central Standard Time (CST, UTC-06:00, No DST) — Guatemala City, San José", tz: "America/Guatemala" },
+        { label: "Mountain Time (MST/MDT, UTC-07:00 / -06:00) — Denver, Calgary, Edmonton", tz: "America/Denver" },
+        { label: "Mountain Standard Time (MST, UTC-07:00, No DST) — Phoenix, Dawson Creek, Fort St. John", tz: "America/Phoenix" },
+        { label: "British Columbia Time (PCT, UTC-07:00, Permanent DST) — Vancouver, Victoria", tz: "America/Vancouver" },
+        { label: "Yukon Time (MST/YT, UTC-07:00, Permanent DST) — Whitehorse", tz: "America/Whitehorse" },
+        { label: "Pacific Time (PST/PDT, UTC-08:00 / -07:00) — Los Angeles, San Francisco, Seattle", tz: "America/Los_Angeles" },
+        { label: "Pacific Time Mexico (PST/PDT, UTC-08:00 / -07:00) — Tijuana, Mexicali", tz: "America/Tijuana" },
+        { label: "Alaska Time (AKST/AKDT, UTC-09:00 / -08:00) — Anchorage, Juneau", tz: "America/Anchorage" },
+        { label: "Hawaii-Aleutian Standard Time (HST, UTC-10:00, No DST) — Honolulu", tz: "Pacific/Honolulu" },
+        { label: "Hawaii-Aleutian Time (HST/HDT, UTC-10:00 / -09:00) — Adak", tz: "America/Adak" },
+        { label: "Chamorro Standard Time (ChST, UTC+10:00, No DST) — Hagåtña, Saipan", tz: "Pacific/Guam" },
+        { label: "Samoa Standard Time (SST, UTC-11:00, No DST) — Pago Pago", tz: "Pacific/Pago_Pago" },
+        { label: "International Date Line West (IDLW, UTC-12:00, No DST) — Baker Island", tz: "Etc/GMT+12" }
+      ]
+    },
+    {
+      label: "South America",
+      zones: [
+        { label: "Fernando de Noronha Time (FNT, UTC-02:00) — Fernando de Noronha", tz: "America/Noronha" },
+        { label: "Brasília Time (BRT, UTC-03:00, No DST) — São Paulo, Rio de Janeiro", tz: "America/Sao_Paulo" },
+        { label: "Argentina Time (ART, UTC-03:00, No DST) — Buenos Aires", tz: "America/Argentina/Buenos_Aires" },
+        { label: "Chile Time (CLT/CLST, UTC-04:00 / -03:00) — Santiago", tz: "America/Santiago" },
+        { label: "Paraguay Summer Time (PYST, UTC-03:00, Permanent DST) — Asunción", tz: "America/Asuncion" },
+        { label: "Venezuela Time (VET, UTC-04:00, No DST) — Caracas", tz: "America/Caracas" },
+        { label: "Bolivia Time (BOT, UTC-04:00, No DST) — La Paz", tz: "America/La_Paz" },
+        { label: "Colombia Time (COT, UTC-05:00, No DST) — Bogotá", tz: "America/Bogota" },
+        { label: "Peru Time (PET, UTC-05:00, No DST) — Lima", tz: "America/Lima" }
+      ]
+    },
+    {
+      label: "Europe",
+      zones: [
+        { label: "Moscow Standard Time (MSK, UTC+03:00, No DST) — Moscow, St. Petersburg", tz: "Europe/Moscow" },
+        { label: "Turkey Time (TRT, UTC+03:00, Permanent DST) — Istanbul, Ankara", tz: "Europe/Istanbul" },
+        { label: "Further-eastern European Time (MSK, UTC+03:00, No DST) — Minsk", tz: "Europe/Minsk" },
+        { label: "Eastern European Time (EET/EEST, UTC+02:00 / +03:00) — Athens, Bucharest, Helsinki", tz: "Europe/Athens" },
+        { label: "Eastern European Time (EET/EEST, UTC+02:00 / +03:00) — Kyiv", tz: "Europe/Kyiv" },
+        { label: "Central European Time (CET/CEST, UTC+01:00 / +02:00) — Berlin, Paris, Rome, Madrid", tz: "Europe/Berlin" },
+        { label: "Central European Time (CET/CEST, UTC+01:00 / +02:00) — Warsaw, Prague, Vienna", tz: "Europe/Warsaw" },
+        { label: "Central European Time (CET/CEST, UTC+01:00 / +02:00) — Stockholm, Oslo, Copenhagen", tz: "Europe/Stockholm" },
+        { label: "Greenwich Mean Time / British Summer Time (GMT/BST, UTC+00:00 / +01:00) — London, Dublin, Lisbon", tz: "Europe/London" },
+        { label: "Greenwich Mean Time (GMT, UTC+00:00, No DST) — Reykjavik", tz: "Atlantic/Reykjavik" },
+        { label: "Azores Time (AZOT/AZOST, UTC-01:00 / +00:00) — Ponta Delgada", tz: "Atlantic/Azores" }
+      ]
+    },
+    {
+      label: "Africa",
+      zones: [
+        { label: "Mauritius Time (MUT, UTC+04:00, No DST) — Port Louis", tz: "Indian/Mauritius" },
+        { label: "East Africa Time (EAT, UTC+03:00, No DST) — Nairobi, Addis Ababa, Dar es Salaam", tz: "Africa/Nairobi" },
+        { label: "Eastern European Time (EET/EEST, UTC+02:00 / +03:00) — Cairo", tz: "Africa/Cairo" },
+        { label: "South Africa Standard Time (SAST, UTC+02:00, No DST) — Johannesburg, Cape Town", tz: "Africa/Johannesburg" },
+        { label: "West Africa Time (WAT, UTC+01:00, No DST) — Lagos, Kinshasa, Luanda", tz: "Africa/Lagos" },
+        { label: "Morocco Time (WEST, UTC+01:00, Permanent DST) — Casablanca, Rabat", tz: "Africa/Casablanca" },
+        { label: "Greenwich Mean Time (GMT, UTC+00:00, No DST) — Accra, Dakar, Abidjan", tz: "Africa/Accra" },
+        { label: "Cape Verde Time (CVT, UTC-01:00, No DST) — Praia", tz: "Atlantic/Cape_Verde" }
+      ]
+    },
+    {
+      label: "Asia",
+      zones: [
+        { label: "Kamchatka Time (PETT, UTC+12:00, No DST) — Petropavlovsk-Kamchatsky", tz: "Asia/Kamchatka" },
+        { label: "Vladivostok Time (VLAT, UTC+10:00, No DST) — Vladivostok", tz: "Asia/Vladivostok" },
+        { label: "Japan Standard Time (JST, UTC+09:00, No DST) — Tokyo, Osaka", tz: "Asia/Tokyo" },
+        { label: "Korea Standard Time (KST, UTC+09:00, No DST) — Seoul", tz: "Asia/Seoul" },
+        { label: "China Standard Time (CST, UTC+08:00, No DST) — Beijing, Shanghai, Hong Kong", tz: "Asia/Shanghai" },
+        { label: "Singapore Standard Time (SGT, UTC+08:00, No DST) — Singapore, Kuala Lumpur", tz: "Asia/Singapore" },
+        { label: "Taipei Standard Time (CST, UTC+08:00, No DST) — Taipei", tz: "Asia/Taipei" },
+        { label: "Philippine Standard Time (PST, UTC+08:00, No DST) — Manila", tz: "Asia/Manila" },
+        { label: "Indochina Time (ICT, UTC+07:00, No DST) — Bangkok, Ho Chi Minh City, Jakarta", tz: "Asia/Bangkok" },
+        { label: "Myanmar Standard Time (MMT, UTC+06:30, No DST) — Yangon", tz: "Asia/Yangon" },
+        { label: "Bangladesh Standard Time (BST, UTC+06:00, No DST) — Dhaka", tz: "Asia/Dhaka" },
+        { label: "Nepal Time (NPT, UTC+05:45, No DST) — Kathmandu", tz: "Asia/Kathmandu" },
+        { label: "India Standard Time (IST, UTC+05:30, No DST) — Mumbai, New Delhi, Bengaluru", tz: "Asia/Kolkata" },
+        { label: "Pakistan Standard Time (PKT, UTC+05:00, No DST) — Karachi, Lahore", tz: "Asia/Karachi" },
+        { label: "Kazakhstan Time (AQTT, UTC+05:00, No DST) — Almaty, Astana, Tashkent", tz: "Asia/Almaty" },
+        { label: "Afghanistan Time (AFT, UTC+04:30, No DST) — Kabul", tz: "Asia/Kabul" },
+        { label: "Gulf Standard Time (GST, UTC+04:00, No DST) — Dubai, Abu Dhabi, Muscat", tz: "Asia/Dubai" },
+        { label: "Iran Standard Time (IRST, UTC+03:30, No DST) — Tehran", tz: "Asia/Tehran" },
+        { label: "Arabia Standard Time (AST, UTC+03:00, No DST) — Riyadh, Baghdad, Kuwait City", tz: "Asia/Riyadh" },
+        { label: "Jordan Time (EEST, UTC+03:00, Permanent DST) — Amman", tz: "Asia/Amman" },
+        { label: "Syria Time (EEST, UTC+03:00, Permanent DST) — Damascus", tz: "Asia/Damascus" },
+        { label: "Israel Time (IST/IDT, UTC+02:00 / +03:00) — Jerusalem, Tel Aviv", tz: "Asia/Jerusalem" },
+        { label: "Eastern European Time (EET/EEST, UTC+02:00 / +03:00) — Beirut", tz: "Asia/Beirut" }
+      ]
+    },
+    {
+      label: "Australia & Pacific",
+      zones: [
+        { label: "New Zealand Time (NZST/NZDT, UTC+12:00 / +13:00) — Auckland, Wellington", tz: "Pacific/Auckland" },
+        { label: "Chatham Islands Time (CHAST/CHADT, UTC+12:45 / +13:45) — Waitangi", tz: "Pacific/Chatham" },
+        { label: "Australian Eastern Time (AEST/AEDT, UTC+10:00 / +11:00) — Sydney, Melbourne, Canberra", tz: "Australia/Sydney" },
+        { label: "Australian Eastern Standard Time (AEST, UTC+10:00, No DST) — Brisbane, Gold Coast", tz: "Australia/Brisbane" },
+        { label: "Lord Howe Time (LHST/LHDT, UTC+10:30 / +11:00) — Lord Howe Island", tz: "Australia/Lord_Howe" },
+        { label: "Australian Central Time (ACST/ACDT, UTC+09:30 / +10:30) — Adelaide", tz: "Australia/Adelaide" },
+        { label: "Australian Central Standard Time (ACST, UTC+09:30, No DST) — Darwin", tz: "Australia/Darwin" },
+        { label: "Australian Central Western Standard Time (ACWST, UTC+08:45, No DST) — Eucla", tz: "Australia/Eucla" },
+        { label: "Australian Western Standard Time (AWST, UTC+08:00, No DST) — Perth", tz: "Australia/Perth" },
+        { label: "Line Islands Time (LINT, UTC+14:00, No DST) — Kiritimati", tz: "Pacific/Kiritimati" },
+        { label: "West Samoa Time (WST, UTC+13:00, No DST) — Apia", tz: "Pacific/Apia" },
+        { label: "Tonga Time (TOT, UTC+13:00, No DST) — Nukuʻalofa", tz: "Pacific/Tongatapu" },
+        { label: "Fiji Time (FJT, UTC+12:00, No DST) — Suva", tz: "Pacific/Fiji" },
+        { label: "New Caledonia Time (NCT, UTC+11:00, No DST) — Nouméa", tz: "Pacific/Noumea" },
+        { label: "Papua New Guinea Time (PGT, UTC+10:00, No DST) — Port Moresby", tz: "Pacific/Port_Moresby" },
+        { label: "Marquesas Time (MART, UTC-09:30, No DST) — Taiohae", tz: "Pacific/Marquesas" },
+        { label: "Tahiti Time (TAHT, UTC-10:00, No DST) — Papeete", tz: "Pacific/Tahiti" }
+      ]
+    }
+  ];
+
+  const selectEl = document.getElementById("timezone-select");
+
+  function getShortTzAbbr(tz, date) {
+    try {
+      const parts = new Intl.DateTimeFormat("en-US", {
+        timeZone: tz,
+        timeZoneName: "short"
+      }).formatToParts(date);
+      const tzPart = parts.find(p => p.type === "timeZoneName");
+      return tzPart ? tzPart.value : "";
+    } catch (e) {
+      return "";
+    }
+  }
+
+  const nowInit = new Date();
+  const localAbbr = getShortTzAbbr(localTz, nowInit);
+  const localOption = document.createElement("option");
+  localOption.value = localTz;
+  localOption.dataset.permanentDst = "false";
+  localOption.textContent = localAbbr
+    ? `Local System Time — ${localTz} (${localAbbr})`
+    : `Local System Time — ${localTz}`;
+  selectEl.appendChild(localOption);
+
+  timeZoneGroups.forEach(group => {
+    const optgroup = document.createElement("optgroup");
+    optgroup.label = group.label;
+    group.zones.forEach(item => {
+      const opt = document.createElement("option");
+      opt.value = item.tz;
+      opt.textContent = item.label;
+      opt.dataset.permanentDst = item.label.includes("Permanent DST") ? "true" : "false";
+      optgroup.appendChild(opt);
+    });
+    selectEl.appendChild(optgroup);
+  });
+
+  function getTzOffsetMinutes(tz, date) {
+    const dtf = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "2-digit",
+      day: "2-digit",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    });
+    const parts = dtf.formatToParts(date);
+    const map = {};
+    parts.forEach(p => { map[p.type] = p.value; });
+    let h = parseInt(map.hour, 10);
+    if (h === 24) h = 0;
+    const utcTimestamp = Date.UTC(
+      parseInt(map.year, 10),
+      parseInt(map.month, 10) - 1,
+      parseInt(map.day, 10),
+      h,
+      parseInt(map.minute, 10),
+      parseInt(map.second, 10)
+    );
+    return Math.round((utcTimestamp - date.getTime()) / 60000);
+  }
+
+  function isDstActive(tz, date, isPermanentDst) {
+    if (isPermanentDst) return true;
+    try {
+      const year = date.getUTCFullYear();
+      const jan = new Date(Date.UTC(year, 0, 1, 12, 0, 0));
+      const jul = new Date(Date.UTC(year, 6, 1, 12, 0, 0));
+      const janOffset = getTzOffsetMinutes(tz, jan);
+      const julOffset = getTzOffsetMinutes(tz, jul);
+      if (janOffset === julOffset) return false;
+      const currentOffset = getTzOffsetMinutes(tz, date);
+      return currentOffset === Math.max(janOffset, julOffset);
+    } catch (e) {
+      return false;
+    }
+  }
+
+  const hourHand = document.getElementById("hour-hand");
+  const minuteHand = document.getElementById("minute-hand");
+  const secondHandGroup = document.getElementById("second-hand-group");
+  const digitalTimeEl = document.getElementById("digital-time");
+  const digitalDateEl = document.getElementById("digital-date");
+  const showSecCheckbox = document.getElementById("show-sec-checkbox");
+  const hour24Checkbox = document.getElementById("hour24-checkbox");
+  const dstCheckbox = document.getElementById("dst-checkbox");
+
+  function updateClock() {
+    const now = new Date();
+    const selectedOpt = selectEl.options[selectEl.selectedIndex];
+    const tz = selectedOpt ? selectedOpt.value : localTz;
+    const isPermanentDst = selectedOpt ? selectedOpt.dataset.permanentDst === "true" : false;
+
+    dstCheckbox.checked = isDstActive(tz, now, isPermanentDst);
+
+    const timeParts = new Intl.DateTimeFormat("en-US", {
+      timeZone: tz,
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      weekday: "short",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false
+    }).formatToParts(now);
+
+    const p = {};
+    timeParts.forEach(part => { p[part.type] = part.value; });
+
+    let hour24 = parseInt(p.hour, 10);
+    if (hour24 === 24) hour24 = 0;
+    const minute = parseInt(p.minute, 10);
+    const second = parseInt(p.second, 10);
+
+    const showSec = showSecCheckbox.checked;
+    const is24Hour = hour24Checkbox.checked;
+
+    secondHandGroup.style.display = showSec ? "" : "none";
+
+    const secAngle = second * 6;
+    const minAngle = minute * 6;
+    const hourAngle = ((hour24 % 12) + minute / 60 + second / 3600) * 30;
+
+    secondHandGroup.setAttribute("transform", `rotate(${secAngle.toFixed(2)} 120 120)`);
+    minuteHand.setAttribute("transform", `rotate(${minAngle.toFixed(2)} 120 120)`);
+    hourHand.setAttribute("transform", `rotate(${hourAngle.toFixed(2)} 120 120)`);
+
+    const minStr = String(minute).padStart(2, "0");
+    const secStr = String(second).padStart(2, "0");
+
+    if (is24Hour) {
+      const hr24Str = String(hour24).padStart(2, "0");
+      digitalTimeEl.textContent = showSec
+        ? `${hr24Str}:${minStr}:${secStr}`
+        : `${hr24Str}:${minStr}`;
+    } else {
+      const period = hour24 >= 12 ? "PM" : "AM";
+      const hr12 = hour24 % 12 === 0 ? 12 : hour24 % 12;
+      digitalTimeEl.textContent = showSec
+        ? `${hr12}:${minStr}:${secStr} ${period}`
+        : `${hr12}:${minStr} ${period}`;
+    }
+
+    digitalDateEl.textContent = `${p.weekday}, ${p.month} ${p.day}, ${p.year}`;
+  }
+
+  selectEl.addEventListener("change", updateClock);
+  showSecCheckbox.addEventListener("change", updateClock);
+  hour24Checkbox.addEventListener("change", updateClock);
+
+  updateClock();
+  setInterval(updateClock, 250);
+})();
+</script>
+
+</body>
+</html>
